@@ -1,0 +1,31 @@
+# Python environments, caches and local settings
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db
+
+# Personal chess data, large downloads and model artifacts
+models/*.pkl
+data/*.pgn
+!data/demo_game.pgn
+data/*.zst
+data/*.json
+data/*.csv
+data/saved_games/
+*.pgn.zst
+
+# External engine binaries and run output
+engine/
+stockfish*.exe
+*.log
+*.sqlite3

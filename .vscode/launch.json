@@ -1,0 +1,7 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {"name": "Desktop chess app", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/desktop_app.py", "console": "integratedTerminal"},
+    {"name": "Streamlit web app", "type": "debugpy", "request": "launch", "module": "streamlit", "args": ["run", "web_app.py"], "console": "integratedTerminal"}
+  ]
+}

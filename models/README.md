@@ -1,0 +1,1 @@
+The training command saves `elo_model.pkl` here. This folder intentionally does not ship with an untrained or fictional predictive model. Only load model files you created or trust (Python pickle files can execute code upon loading).
