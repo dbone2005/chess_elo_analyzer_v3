@@ -1,4 +1,4 @@
-"""V6.1 Streamlit frontend: automatic built-in tactical review and optional Stockfish."""
+"""V7 Streamlit frontend: automatic built-in tactical review and optional Stockfish."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -16,7 +16,7 @@ from engine_review import find_stockfish, quality_summary, review_game, review_p
 from quick_review import quick_review_game
 from stockfish_setup import validate_stockfish_path
 
-st.set_page_config(page_title="Chess Elo Analyzer · V6.1", page_icon="♞", layout="wide")
+st.set_page_config(page_title="Chess Elo Analyzer · V7", page_icon="♞", layout="wide")
 st.markdown("""
 <style>
 .block-container {padding-top: 1.4rem; max-width: 1350px;}
@@ -84,7 +84,7 @@ def after_move(msg):
 
 
 st.title("♞ Chess Elo Analyzer")
-st.caption("V6.1 · Independent game-performance ratings · stricter blunder scoring · optional Stockfish")
+st.caption("V7 · Independent game-performance ratings · stricter blunder scoring · optional Stockfish")
 with st.sidebar:
     st.header("Analysis setup")
     viewpoint = st.selectbox("Board orientation", ["white", "black"])
@@ -184,6 +184,9 @@ with right:
         st.caption(f"Unadjusted model held-out MAE: {ratings['white']['mae']:.0f} Elo. "
                    "This MAE does not measure the experimental tactical overlay.")
     st.subheader("Per-move feedback and rating changes")
+    st.caption("Grades include Book, Brilliant, Great, Best, Excellent, Good, Tricky, "
+               "Inaccuracy, Mistake, Miss, and Blunder. Book comes from a small opening list; "
+               "special labels are experimental and need not match Chess.com.")
     if not review:
         st.caption("Choose Built-in and click Review all moves for instant tactical feedback; "
                    "Stockfish is optional.")

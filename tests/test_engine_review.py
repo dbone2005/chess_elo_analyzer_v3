@@ -22,8 +22,11 @@ class EngineReviewTests(unittest.TestCase):
         self.assertEqual(rows[0]["cp_loss"], 400)
         self.assertEqual(rows[0]["best"], "d4")
         self.assertEqual(rows[1]["side"], "black")
+        # Synthetic engine scores make ...e5 lose 100 cp, above the 80 cp
+        # threshold for a Book label; it remains the engine's Best move.
         self.assertEqual(rows[1]["label"], "Best")
-        self.assertEqual(rows[2]["label"], "Best")
+        # Nf3 follows the curated line without material evaluation loss.
+        self.assertEqual(rows[2]["label"], "Book")
         self.assertEqual(quality_summary(rows, "white")["blunders"], 1)
         self.assertEqual(quality_summary(rows, "black")["blunders"], 0)
         self.assertEqual(len(features_for_side(rows, "white")), 11)

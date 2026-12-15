@@ -13,6 +13,7 @@ from typing import Callable
 import chess
 
 from engine_review import classify_move
+from move_grades import special_grade
 
 PIECE_CP = {
     chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
@@ -88,7 +89,9 @@ def _candidate(board: chess.Board, move: chess.Move) -> tuple[int, int, chess.Mo
     return score, gain, threat
 
 
-def assess_move(board: chess.Board, chosen: chess.Move) -> dict:
+def assess_move(board: chess.Board, chosen: chess.Move,
+                previous_moves: list[str] | None = None,
+                previous_opponent_loss: int | None = None) -> dict:
     if chosen not in board.legal_moves:
         raise ValueError(f"Illegal move: {chosen.uci()}")
     options = list(board.legal_moves)
@@ -96,8 +99,11 @@ def assess_move(board: chess.Board, chosen: chess.Move) -> dict:
     best_score = -10**10
     chosen_score = None
     chosen_gain, chosen_threat = 0, None
+    alternate_scores = []
+    available_capture, _ = _best_immediate_capture(board)
     for move in options:
         score, gain, threat = _candidate(board, move)
+        alternate_scores.append((score, move))
         if winner is None or score > best_score:
             winner, best_score = move, score
         if move == chosen:
@@ -106,8 +112,16 @@ def assess_move(board: chess.Board, chosen: chess.Move) -> dict:
     # These are heuristic points, not true engine centipawns. Match the row
     # schema so both review modes share table and aggregation code.
     label = classify_move(int(loss), bool(chosen == winner))
-    reason = "Immediate material/capture scan only; longer tactics can change this grade."
-    if chosen_threat is not None and chosen_gain >= 250:
+    ranked = sorted((score for score, _ in alternate_scores), reverse=True)
+    second_gap = max(0, ranked[0] - ranked[1]) if len(ranked) > 1 else None
+    label, special_reason = special_grade(
+        board, chosen, previous_moves or [], label, int(loss),
+        best_uci=winner.uci() if winner else None,
+        best_gap_cp=second_gap,
+        prior_opponent_loss=previous_opponent_loss,
+        winning_capture_available=available_capture)
+    reason = special_reason or "Immediate material/capture scan only; longer tactics can change this grade."
+    if not special_reason and chosen_threat is not None and chosen_gain >= 250:
         board.push(chosen)
         victim = board.piece_at(chosen_threat.to_square)
         kind = chess.piece_name(victim.piece_type) if victim else "piece"
@@ -148,7 +162,8 @@ def quick_review_game(moves: list[str], prior: dict | None = None,
         move = chess.Move.from_uci(uci)
         side = "white" if board.turn == chess.WHITE else "black"
         own[side] += 1
-        grade = assess_move(board, move)
+        grade = assess_move(board, move, previous_moves=moves[:idx],
+                            previous_opponent_loss=rows[-1]['cp_loss'] if rows else None)
         rows.append({
             **grade,
             "ply": idx + 1, "side": side, "own_move": own[side],

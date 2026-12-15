@@ -13,6 +13,7 @@ from statistics import mean, median
 import chess
 import chess.engine
 from stockfish_setup import validate_stockfish_path, friendly_engine_error
+from move_grades import special_grade
 
 ROOT = Path(__file__).resolve().parent
 ENGINE_FEATURE_NAMES = [
@@ -50,17 +51,28 @@ def _sample(engine, board: chess.Board, depth: int) -> dict:
         result = board.outcome(claim_draw=False)
         winner = result.winner if result is not None else None
         white_score = 10000 if winner == chess.WHITE else -10000 if winner == chess.BLACK else 0
-        return {"white_cp": white_score, "best_uci": None}
-    analysis = engine.analyse(board, chess.engine.Limit(depth=depth),
+        return {"white_cp": white_score, "best_uci": None, "best_gap_cp": None}
+    # Evaluate two candidates, so we can recognize a critical *only good move*.
+    # This is more expensive than the previous single-PV analysis.
+    analysis = engine.analyse(board, chess.engine.Limit(depth=depth), multipv=2,
                               info=chess.engine.INFO_SCORE | chess.engine.INFO_PV)
-    score = analysis.get("score")
+    if isinstance(analysis, dict):
+        analysis = [analysis]
+    top = analysis[0]
+    score = top.get("score")
     if score is None:
         raise RuntimeError("Stockfish did not return an evaluation score.")
-    # A white POV score is stable across turns; mate is approximated at 100 pawns.
     value = score.pov(chess.WHITE).score(mate_score=10000)
-    best = (analysis.get("pv") or [None])[0]
+    best = (top.get("pv") or [None])[0]
+    gap = None
+    if len(analysis) > 1 and analysis[1].get('score') is not None:
+        best_actor = score.pov(board.turn).score(mate_score=10000)
+        second_actor = analysis[1]['score'].pov(board.turn).score(mate_score=10000)
+        if best_actor is not None and second_actor is not None:
+            gap = max(0, best_actor - second_actor)
     return {"white_cp": int(value if value is not None else 0),
-            "best_uci": best.uci() if best is not None else None}
+            "best_uci": best.uci() if best is not None else None,
+            "best_gap_cp": gap}
 
 
 def classify_move(loss_cp: int, chosen_best: bool) -> str:
@@ -106,10 +118,22 @@ def move_rows(moves: list[str], samples: list[dict]) -> list[dict]:
         loss = max(0, factor * (int(before["white_cp"]) - int(after["white_cp"])))
         # Cap mate-score spikes and extreme losses for stable feature scaling.
         bounded_loss = min(loss, 2000)
+        previous_loss = rows[-1]['cp_loss'] if rows else None
+        chosen_best = uci == best
+        base_label = classify_move(loss, chosen_best)
+        mover_before = factor * int(before['white_cp'])
+        mover_after = factor * int(after['white_cp'])
+        label, explanation = special_grade(
+            board, move, moves[:ply-1], base_label, loss, best_uci=best,
+            best_gap_cp=before.get('best_gap_cp'),
+            defender_gap_cp=after.get('best_gap_cp'),
+            prior_opponent_loss=previous_loss,
+            actor_before_cp=mover_before, actor_after_cp=mover_after,
+            opponent_reply_uci=after.get('best_uci'))
         rows.append({
             "ply": ply, "side": side, "own_move": own_counts[side],
             "move": board.san(move), "uci": uci,
-            "label": classify_move(loss, uci == best),
+            "label": label, "reason": explanation,
             "cp_loss": loss, "bounded_loss_cp": bounded_loss,
             "best": best_san, "best_uci": best,
             "before_cp_white": int(before["white_cp"]),
@@ -192,7 +216,7 @@ def features_for_side(rows: list[dict], side: str, max_own_moves: int = 30) -> l
         "engine_blunder_rate": sum(r["label"] == "Blunder" for r in chosen) / n,
         "engine_mistake_rate": sum(r["label"] == "Mistake" for r in chosen) / n,
         "engine_inaccuracy_rate": sum(r["label"] == "Inaccuracy" for r in chosen) / n,
-        "engine_best_rate": sum(r["label"] == "Best" for r in chosen) / n,
+        "engine_best_rate": sum(r.get('uci') == r.get('best_uci') for r in chosen) / n,
         "engine_last_loss_cp": losses[-1],
         "engine_last10_mean_cp": mean(losses[-10:]),
         "engine_loss_over_200_rate": sum(value > 200 for value in losses) / n,
@@ -210,4 +234,4 @@ def quality_summary(rows: list[dict], side: str) -> dict:
             "blunders": sum(r["label"] == "Blunder" for r in chosen),
             "mistakes": sum(r["label"] == "Mistake" for r in chosen),
             "recent_loss": round(mean(losses[-5:])),
-            "best": sum(r["label"] == "Best" for r in chosen)}
+            "best": sum(r.get('uci') == r.get('best_uci') for r in chosen)}

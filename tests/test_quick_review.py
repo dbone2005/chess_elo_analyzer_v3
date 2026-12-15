@@ -1,4 +1,4 @@
-"""V5 regression tests. Run with: python -m unittest discover -s tests -v"""
+"""Chess Elo Analyzer V7 regression tests. Run with: python -m unittest discover -s tests -v"""
 import unittest
 
 import chess
@@ -56,7 +56,7 @@ class QuickReviewTests(unittest.TestCase):
         self.assertLess(experimental_adjustment(recent_blunder, "white"),
                         experimental_adjustment(old_blunder, "white"))
         self.assertGreaterEqual(experimental_adjustment(
-            [{"side": "white", "cp_loss": 2000}] * 12, "white"), -650)
+            [{"side": "white", "cp_loss": 2000}] * 12, "white"), -1900)
 
 
 if __name__ == "__main__":

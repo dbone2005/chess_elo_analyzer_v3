@@ -1,4 +1,4 @@
-"""Chess Elo Analyzer V6.1 desktop: built-in tactical review and separate Elo estimates."""
+"""Chess Elo Analyzer V7 desktop: built-in tactical review and separate Elo estimates."""
 from __future__ import annotations
 
 import json
@@ -44,7 +44,7 @@ def load_engine_settings() -> dict:
 class ChessDesktop:
     def __init__(self, root):
         self.root = root
-        root.title("Chess Elo Analyzer — V6.1 Desktop")
+        root.title("Chess Elo Analyzer — V7 Desktop")
         root.geometry("1260x940")
         root.minsize(1170, 820)
         root.configure(bg="#f6f8f5")
@@ -195,7 +195,7 @@ class ChessDesktop:
         self.feedback_table = ttk.Treeview(review_tab, columns=columns, show="headings", height=12)
         labels = {"turn":"#", "side":"Player", "move":"Move", "quality":"Grade",
                   "loss":"CP lost", "rating":"Perf.", "delta":"Δ Perf."}
-        widths = {"turn":42, "side":65, "move":72, "quality":100, "loss":80, "rating":72, "delta":72}
+        widths = {"turn":42, "side":65, "move":72, "quality":110, "loss":80, "rating":72, "delta":72}
         for col in columns:
             self.feedback_table.heading(col, text=labels[col])
             self.feedback_table.column(col, width=widths[col], anchor="center", stretch=col=="quality")
@@ -218,7 +218,9 @@ class ChessDesktop:
         self.moves_text.pack(fill="both", expand=True, padx=8, pady=8)
         tk.Label(moves_tab, textvariable=self.saved_path, wraplength=550,
                  justify="left", font=("Segoe UI", 9)).pack(anchor="w", padx=8, pady=4)
-        ttk.Label(right, text="Move grades are approximate. The experimental performance score is not official Elo.",
+        ttk.Label(right, text=("Grades: Book · Brilliant · Great · Best · Excellent · Good · Tricky · "
+                               "Inaccuracy · Mistake · Miss · Blunder. Book uses a small opening list; "
+                               "special grades are experimental, not Chess.com equivalents."),
                   wraplength=590).pack(anchor="w", pady=(7, 0))
         self.render()
         self.root.after(120, self.poll_worker)
